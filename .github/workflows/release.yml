@@ -1,0 +1,23 @@
+name: Release to Production
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  prod:
+    if: ${{ !github.event.release.prerelease }}
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: prod
+      image_tag: ${{ github.sha }}
+      release_tag: ${{ github.event.release.tag_name }}
+    secrets: inherit

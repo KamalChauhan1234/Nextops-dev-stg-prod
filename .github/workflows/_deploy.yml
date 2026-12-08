@@ -1,0 +1,79 @@
+name: Deploy to AKS (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      image_tag:
+        required: true
+        type: string
+      release_tag:
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      NAMESPACE: nextops
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # staging aur prod: pichhle environment ke ACR se wahi image copy hoti hai (rebuild nahi)
+      - name: Promote image
+        if: inputs.environment != 'dev'
+        env:
+          SOURCE_ACR_ID: ${{ vars.SOURCE_ACR_ID }}
+        run: |
+          az acr import --name "$ACR_NAME" \
+            --registry "$SOURCE_ACR_ID" \
+            --source "nextops-dashboard:$IMAGE_TAG" \
+            --image "nextops-dashboard:$IMAGE_TAG" \
+            --force
+          if [ -n "$RELEASE_TAG" ]; then
+            az acr import --name "$ACR_NAME" \
+              --registry "$SOURCE_ACR_ID" \
+              --source "nextops-dashboard:$IMAGE_TAG" \
+              --image "nextops-dashboard:$RELEASE_TAG" \
+              --force
+          fi
+
+      - uses: azure/setup-kubectl@v5
+
+      - uses: azure/aks-set-context@v5
+        with:
+          resource-group: ${{ vars.AKS_RESOURCE_GROUP }}
+          cluster-name: ${{ vars.AKS_NAME }}
+
+      - name: Deploy
+        run: |
+          IMAGE="$ACR_NAME.azurecr.io/nextops-dashboard:$IMAGE_TAG"
+          sed -i "s|IMAGE_PLACEHOLDER|$IMAGE|" k8s/base/deployment.yaml
+          kubectl apply -k "k8s/overlays/${{ inputs.environment }}"
+
+      - name: Verify rollout
+        run: |
+          if ! kubectl rollout status deployment/nextops-dashboard -n "$NAMESPACE" --timeout=180s; then
+            kubectl get pods -n "$NAMESPACE"
+            kubectl describe pods -n "$NAMESPACE" -l app=nextops-dashboard | tail -40
+            kubectl rollout undo deployment/nextops-dashboard -n "$NAMESPACE" || true
+            exit 1
+          fi
+          kubectl get svc nextops-dashboard -n "$NAMESPACE"

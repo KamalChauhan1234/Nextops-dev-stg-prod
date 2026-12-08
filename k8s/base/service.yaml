@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nextops-dashboard
+spec:
+  type: LoadBalancer
+  selector:
+    app: nextops-dashboard
+  ports:
+    - port: 80
+      targetPort: 80
