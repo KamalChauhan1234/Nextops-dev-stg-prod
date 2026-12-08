@@ -26,7 +26,7 @@ jobs:
       ACR_NAME: ${{ vars.ACR_NAME }}
       IMAGE_TAG: ${{ inputs.image_tag }}
       RELEASE_TAG: ${{ inputs.release_tag }}
-      NAMESPACE: nextops
+      NAMESPACE: 
     steps:
       - uses: actions/checkout@v7
 
