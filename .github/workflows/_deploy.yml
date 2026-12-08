@@ -38,7 +38,7 @@ jobs:
 
       # staging aur prod: pichhle environment ke ACR se wahi image copy hoti hai (rebuild nahi)
       - name: Promote image
-        if: inputs.environment != 'dev'
+        if: inputs.environment != 'dev' && vars.SOURCE_ACR_ID != ''
         env:
           SOURCE_ACR_ID: ${{ vars.SOURCE_ACR_ID }}
         run: |
@@ -70,10 +70,10 @@ jobs:
 
       - name: Verify rollout
         run: |
-          if ! kubectl rollout status deployment/nextops-dashboard -n nextops --timeout=180s; then
-            kubectl get pods -n nextops
-            kubectl describe pods -n nextops -l app=nextops-dashboard | tail -40
-            kubectl rollout undo deployment/nextops-dashboard -n nextops || true
+          if ! kubectl rollout status deployment/nextops-dashboard -n nextops-${{ inputs.environment }} --timeout=180s; then
+            kubectl get pods -n nextops-${{ inputs.environment }}
+            kubectl describe pods -n nextops-${{ inputs.environment }} -l app=nextops-dashboard | tail -40
+            kubectl rollout undo deployment/nextops-dashboard -n nextops-${{ inputs.environment }} || true
             exit 1
           fi
-          kubectl get svc nextops-dashboard -n nextops
+          kubectl get svc nextops-dashboard -n nextops-${{ inputs.environment }}
