@@ -26,7 +26,7 @@ jobs:
       ACR_NAME: ${{ vars.ACR_NAME }}
       IMAGE_TAG: ${{ inputs.image_tag }}
       RELEASE_TAG: ${{ inputs.release_tag }}
-      NAMESPACE: 
+      NAMESPACE: nextops
     steps:
       - uses: actions/checkout@v7
 
@@ -71,8 +71,8 @@ jobs:
       - name: Verify rollout
         run: |
           if ! kubectl rollout status deployment/nextops-dashboard -n "$NAMESPACE" --timeout=180s; then
-            kubectl get pods -n "$NAMESPACE"
-            kubectl describe pods -n "$NAMESPACE" -l app=nextops-dashboard | tail -40
+            kubectl get pods -n nextops
+            kubectl describe pods -n nextops -l app=nextops-dashboard | tail -40
             kubectl rollout undo deployment/nextops-dashboard -n "$NAMESPACE" || true
             exit 1
           fi
