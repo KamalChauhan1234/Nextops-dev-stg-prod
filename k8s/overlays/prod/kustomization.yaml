@@ -5,4 +5,4 @@ resources:
   - ../../base
 replicas:
   - name: nextops-dashboard
-    count: 3
+    count: 1
